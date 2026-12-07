@@ -65,7 +65,8 @@ export type ShortcutAction
     | "rewind"
     | "forward"
     | "toggleVamp"
-    | "toggleSegue";
+    | "toggleSegue"
+    | "toggleRepeat";
 
 // Registers global keyboard shortcuts from a key-string -> action mapping and
 // an action -> handler mapping. The split between bindings and handlers allows

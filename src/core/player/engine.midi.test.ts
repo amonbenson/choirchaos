@@ -176,6 +176,23 @@ describe("PlayerEngine – MIDI mode", () => {
     expect(player.getPosition()).toBe(TICKS.duration);
   });
 
+  it("restarts from the beginning instead of stopping when repeat is enabled", () => {
+    player.setRepeatEnabled(true);
+    player.play();
+    stepPast(updater, player, TICKS.duration);
+    expect(player.isPlaying()).toBe(true);
+    expect(player.getPosition()).toBeLessThan(TICKS.measure2);
+  });
+
+  it("skips the segue when repeat is enabled", () => {
+    const segue = vi.fn();
+    player.onSegue(segue);
+    player.setRepeatEnabled(true);
+    player.play();
+    stepPast(updater, player, TICKS.duration);
+    expect(segue).not.toHaveBeenCalled();
+  });
+
   // ── vamp ─────────────────────────────────────────────────────────────────
 
   it("enters a vamp when position first crosses its start tick", async () => {

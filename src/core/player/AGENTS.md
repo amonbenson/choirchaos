@@ -15,6 +15,7 @@ Playback engine shared by both modes:
 | `midi/backend.ts` | `MidiBackend`: schedules notes through `webaudiofont` |
 | `audio/backend.ts` | `AudioBackend`: decodes files, builds warp events, mutes vocals |
 | `audio/driver.ts` | `AudioDriver`: Web Audio graph, chunk scheduling, crossfade seeks |
+| `backgroundAudio.ts` | `BackgroundAudio`: audioSession and silent looping `<audio>` that keep iOS from suspending Web Audio |
 | `audio/chunkDetector.ts` | `detectChunks()` strips silence, `AudioChunk` type |
 | `../midi/warp.ts` | `WarpMap`: tick to time mapping |
 | `audio/mixdown.ts` | Sums all tracks into one mono buffer for the warp panel waveform |
@@ -25,7 +26,9 @@ Playback engine shared by both modes:
 - `unload()` aborts an in-progress load and resets all `current*` Properties, `vamps`, and `mode`. Do not rely on `load()` to clear stale state. `WorkspaceView` unloads on unmount, since the engine is global and would keep playing on other pages.
 - In `syncStateAt`, call `backend.seek(pos)` BEFORE `backend.onTempoRestored(bpm)`.
 - `syncWarp()` (audio mode) re-resolves warp and vamp ticks and resyncs display Properties. It does NOT touch `currentSegue` and does NOT seek the backend.
-- End-of-song fires in the same step as the overshoot (`pos >= duration`).
+- End-of-song fires in the same step as the overshoot (`pos >= duration`). With `setRepeatEnabled(true)` it restarts via `seek(0)` instead and fires no segue.
+- The default updater is a `WorkerUpdater` (`utils/tick.worker.ts`), since main-thread timers are throttled in background tabs and MIDI scheduling runs from the tick. Deltas still come from the audio clock.
+- `play()`/`pause()` also start/stop `BackgroundAudio`. Both it and the `mediaSession` wiring in `useMediaSession` are feature-detected, so browsers without them behave as before.
 - `MeasureReference` is `[MeasureNumber, BeatNumber]`. `BeatNumber` is 0-based.
 - `Measure.$beatTicks` and `$tickLength` are populated by `AudioBackend.buildWarpEvents()`. Code that reads them before that sees `undefined`.
 

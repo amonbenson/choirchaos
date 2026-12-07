@@ -4,10 +4,12 @@ import type { Tick, TimeSignature } from "../midi/types";
 import type { MeasureReference } from "../models/measure";
 import type Song from "../models/song";
 import { Emitter, type Emitters, Property } from "../utils/events";
-import { SetIntervalUpdater, type UpdateCallback, type Updater } from "../utils/updater";
+import TickWorker from "../utils/tick.worker?worker";
+import { SetIntervalUpdater, type UpdateCallback, type Updater, type UpdaterOptions, WorkerUpdater } from "../utils/updater";
 import AudioBackend from "./audio/backend";
 import type { AudioChunk } from "./audio/chunkDetector";
 import { PlayerBackend } from "./backend";
+import BackgroundAudio from "./backgroundAudio";
 import MidiBackend from "./midi/backend";
 import {
   type PlayerMode,
@@ -80,7 +82,9 @@ export default class PlayerEngine {
   private currentSong?: Song;
   private vamps: PlayerVamp[] = [];
   private vampsEnabled = true;
+  private repeatEnabled = false;
 
+  private readonly backgroundAudio = new BackgroundAudio();
   private updater: Updater;
   private audioContext: AudioContext;
   private masterInput?: AudioNode;
@@ -98,12 +102,20 @@ export default class PlayerEngine {
     this.audioContext = audioContext ?? new AudioContext({ latencyHint: "playback" });
     this.updater = updaterFactory
       ? updaterFactory(delta => this.handleStep(delta))
-      : new SetIntervalUpdater(delta => this.handleStep(delta), {
-          interval: STEP_DURATION,
-          maximumLag: 5.0,
-          timeProvider: () => this.audioContext?.currentTime ?? 0,
-        });
+      : this.createDefaultUpdater();
     this.setupAudioContextMonitoring();
+  }
+
+  private createDefaultUpdater(): Updater {
+    const options: Partial<UpdaterOptions> = {
+      interval: STEP_DURATION,
+      maximumLag: 5.0,
+      timeProvider: () => this.audioContext.currentTime,
+    };
+    const callback = (delta: number): void => this.handleStep(delta);
+    return typeof Worker === "undefined"
+      ? new SetIntervalUpdater(callback, options)
+      : new WorkerUpdater(callback, () => new TickWorker(), options);
   }
 
   getStatus(): PlayerStatus {
@@ -116,6 +128,10 @@ export default class PlayerEngine {
 
   isPlaying(): boolean {
     return this.playing.get();
+  }
+
+  isRepeatEnabled(): boolean {
+    return this.repeatEnabled;
   }
 
   getPosition(): Tick {
@@ -234,6 +250,13 @@ export default class PlayerEngine {
       }
     });
 
+    // Mobile browsers can suspend the context while hidden without a statechange we can act on.
+    document.addEventListener("visibilitychange", () => {
+      if (this.playing.get() && document.visibilityState === "visible") {
+        this.resumeAudioContext();
+      }
+    });
+
     // On Safari and some mobile browsers, the AudioContext can get into a "zombie" state where it is still reported as running but time doesn't advance and no sound is produced.
     // Detect this by checking if currentTime is advancing, and if not, emit an event so the UI can respond.
     let [lastCt, lastWall] = [0, 0];
@@ -255,6 +278,7 @@ export default class PlayerEngine {
 
     this.resumeAudioContext();
     this.playing.set(true);
+    this.backgroundAudio.start();
     this.backend?.play(this.position.get());
     this.updater.start();
   }
@@ -266,6 +290,7 @@ export default class PlayerEngine {
 
     this.backend?.pause(this.position.get());
     this.updater.stop();
+    this.backgroundAudio.stop();
     this.playing.set(false);
   }
 
@@ -336,6 +361,10 @@ export default class PlayerEngine {
         this.currentVamp.set({ ...vamp, manualExit: true });
       }
     }
+  }
+
+  setRepeatEnabled(enabled: boolean): void {
+    this.repeatEnabled = enabled;
   }
 
   setSegueEnabled(enabled: boolean): void {
@@ -619,6 +648,11 @@ export default class PlayerEngine {
 
     // Clamp to the song duration and stop when the end is reached
     if (pos >= this.duration.get()) {
+      if (this.repeatEnabled) {
+        this.restart();
+        return;
+      }
+
       this.position.set(this.duration.get());
       this.pause();
       if (this.currentSegue.get()?.enabled) {
@@ -636,6 +670,12 @@ export default class PlayerEngine {
     const finalPos = Math.max(0, Math.min(this.duration.get(), pos));
 
     this.position.set(finalPos);
+  }
+
+  private restart(): void {
+    // seek() keeps playing because the player is still in the playing state here
+    this.seek(0);
+    this.resetVamp();
   }
 
   private syncDisplayAt(pos: Tick): TempoEvent | undefined {

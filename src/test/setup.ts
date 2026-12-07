@@ -85,3 +85,7 @@ vi.stubGlobal("WebAudioFontPlayer", class {
     return mockWebAudioFontPlayerInstance;
   }
 });
+
+// jsdom does not implement media playback
+vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});

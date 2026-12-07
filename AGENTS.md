@@ -97,6 +97,7 @@ Rehearsers (viewers) only play songs back. Editors (editors and owners) also set
 | `pi-sliders-v` | Personal preferences |
 | `pi-ellipsis-v` | More actions for this item |
 | `pi-sparkles` | Automatic measure detection |
+| `pi-refresh` | Repeat song |
 | `pi-trash` | Delete or remove |
 | `pi-arrow-up-left` | The score's Select tool |
 | `pi-arrows-alt` | The score's Move tool |

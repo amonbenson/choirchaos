@@ -12,6 +12,7 @@ const SHORTCUT_ACTIONS = [
   "forward",
   "toggleVamp",
   "toggleSegue",
+  "toggleRepeat",
 ] as const satisfies readonly ShortcutAction[];
 
 function isShortcutAction(v: unknown): v is ShortcutAction {
@@ -26,6 +27,7 @@ const DEFAULT_BINDINGS: Record<string, ShortcutAction> = {
   "Mod+ArrowRight": "forward",
   "v": "toggleVamp",
   "s": "toggleSegue",
+  "r": "toggleRepeat",
 };
 
 export class ShortcutSettings extends SettingsBase {

@@ -64,6 +64,7 @@ const ACTION_LABELS: Record<ShortcutAction, string> = {
   forward: "Forward",
   toggleVamp: "Toggle Vamp",
   toggleSegue: "Toggle Segue",
+  toggleRepeat: "Toggle Repeat",
 };
 
 const ACTIONS = Object.keys(ACTION_LABELS) as ShortcutAction[];
@@ -260,6 +261,21 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
                 :model-value="settings.current.playback.segueEnabled"
                 aria-label="Auto-advance on segue"
                 @update:model-value="settings.update({ playback: { segueEnabled: $event } })"
+              />
+            </div>
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <div class="font-medium">
+                  Repeat Song
+                </div>
+                <div class="text-sm text-muted-color">
+                  Start the song again when it ends. Takes precedence over segues.
+                </div>
+              </div>
+              <ToggleSwitch
+                :model-value="settings.current.playback.repeatEnabled"
+                aria-label="Repeat song"
+                @update:model-value="settings.update({ playback: { repeatEnabled: $event } })"
               />
             </div>
           </div>

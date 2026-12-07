@@ -17,6 +17,7 @@ import VampCard from "@/components/player/VampCard.vue";
 import ScoreViewer from "@/components/score/ScoreViewer.vue";
 import { type ShortcutAction, useGlobalShortcuts } from "@/composables/useGlobalShortcuts";
 import { provideMeasureEditor, useMeasureEditor } from "@/composables/useMeasureEditor";
+import { useMediaSession } from "@/composables/useMediaSession";
 import type Song from "@/core/models/song";
 import { hasUnsyncedAudio } from "@/core/models/songSetup";
 import { getAccessFlags } from "@/pocketbase/auth";
@@ -78,7 +79,7 @@ const vampCardType = computed(() => {
   if (player.playing) {
     if (player.currentVamp && !player.currentVamp.manualExit) {
       return "vamp";
-    } else if (player.currentSegue?.enabled && player.currentMeasure[0] === player.finalMeasure[0]) {
+    } else if (player.currentSegue?.enabled && !settings.current.playback.repeatEnabled && player.currentMeasure[0] === player.finalMeasure[0]) {
       return "segue";
     }
   }
@@ -95,6 +96,7 @@ useGlobalShortcuts(settings.current.shortcuts.bindings as unknown as Record<stri
   forward,
   toggleVamp,
   toggleSegue,
+  toggleRepeat,
 });
 
 function playPause(): void {
@@ -159,6 +161,18 @@ function toggleVamp(): void {
 function toggleSegue(): void {
   player.toggleSegue();
 }
+
+function toggleRepeat(): void {
+  settings.update({ playback: { repeatEnabled: !settings.current.playback.repeatEnabled } });
+}
+
+useMediaSession(show, song, {
+  play: () => player.play(),
+  pause: () => player.playing && playPause(),
+  previous: rewind,
+  next: forward,
+  isPlaying: () => player.playing,
+});
 
 player.onSegue(() => {
   // Select the next song
@@ -225,6 +239,7 @@ onMounted(() => {
   player.playbackTransposition = settings.current.playback.transposition;
   player.setSegueEnabled(settings.current.playback.segueEnabled);
   player.setVampsEnabled(settings.current.playback.vampsEnabled);
+  player.setRepeatEnabled(settings.current.playback.repeatEnabled);
 });
 
 watch(() => player.playbackSpeed, value => settings.update({ playback: { speed: value } }));
@@ -238,6 +253,7 @@ watch(() => [song.value, settings.current.playback.segueEnabled], () => {
 });
 
 watch(() => settings.current.playback.vampsEnabled, value => player.setVampsEnabled(value));
+watch(() => settings.current.playback.repeatEnabled, value => player.setRepeatEnabled(value));
 
 // DATA LOADING PROCEDURE
 
@@ -331,6 +347,7 @@ const pdfLoading = ref(false);
       @forward="forward"
       @toggle-vamp="toggleVamp"
       @toggle-segue="toggleSegue"
+      @toggle-repeat="toggleRepeat"
       @toggle-edit-mode="toggleEditMode"
     />
     <ButtonGroup class="w-full lg:hidden">

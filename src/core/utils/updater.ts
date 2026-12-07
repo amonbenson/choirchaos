@@ -109,3 +109,34 @@ export class AnimationFrameUpdater extends Updater {
     }
   }
 }
+
+// Background tabs throttle main-thread timers heavily, worker timers much less.
+export class WorkerUpdater extends Updater {
+  private worker?: Worker;
+
+  constructor(updateCallback: UpdateCallback, private readonly createWorker: () => Worker, options: Partial<UpdaterOptions> = {}) {
+    super(updateCallback, options);
+  }
+
+  protected startImpl(): void {
+    this.worker ??= this.spawn();
+    this.worker.postMessage({ type: "start", intervalMs: this.options.interval * 1000 });
+  }
+
+  protected stopImpl(): void {
+    this.worker?.postMessage({ type: "stop" });
+  }
+
+  protected updateCompleteImpl(): void {}
+
+  private spawn(): Worker {
+    const worker = this.createWorker();
+    worker.onmessage = () => {
+      if (this.isRunning()) {
+        this.update();
+      }
+    };
+
+    return worker;
+  }
+}
